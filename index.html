@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f7a5c">
+<link rel="manifest" href="manifest.json">
+<title>Assiette</title>
+<style>
+  :root { --vert:#1f7a5c; --fond:#f6f5f1; --carte:#fff; --texte:#1d1d1b; --gris:#6b6b66; --trait:#e4e2dc;
+          --p:#c2552d; --g:#d9a020; --l:#3d6fb5; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.4 system-ui, sans-serif; background:var(--fond); color:var(--texte); padding-bottom:72px; }
+  header { position:sticky; top:0; background:var(--vert); color:#fff; padding:12px 16px; display:flex; align-items:center; gap:8px; z-index:2; }
+  header h1 { font-size:18px; margin:0; flex:1; text-align:center; }
+  header button { background:none; border:0; color:#fff; font-size:22px; padding:4px 12px; min-width:44px; min-height:44px; }
+  header button:disabled { opacity:.3; }
+  main { padding:12px; max-width:560px; margin:auto; }
+  .carte { background:var(--carte); border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 1px 2px #0001; }
+  .resume { display:flex; align-items:center; gap:16px; }
+  .anneau { width:110px; height:110px; flex:none; }
+  .chiffre { font-size:26px; font-weight:700; }
+  .petit { color:var(--gris); font-size:14px; }
+  .barre { height:8px; border-radius:4px; background:var(--trait); overflow:hidden; margin:2px 0 8px; }
+  .barre i { display:block; height:100%; }
+  .repas h2 { font-size:17px; margin:0; flex:1; }
+  .ligne { display:flex; align-items:center; gap:8px; }
+  .item { display:flex; align-items:center; gap:8px; padding:10px 0; border-top:1px solid var(--trait); }
+  .item .nom { flex:1; min-width:0; }
+  .item .nom div:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  button.plus { background:var(--vert); color:#fff; border:0; border-radius:50%; width:44px; height:44px; font-size:24px; }
+  button.suppr { background:none; border:0; color:var(--gris); font-size:20px; min-width:44px; min-height:44px; }
+  button.btn { background:var(--vert); color:#fff; border:0; border-radius:10px; padding:12px 16px; font-size:16px; min-height:44px; }
+  button.btn.clair { background:var(--trait); color:var(--texte); }
+  input, select { font:inherit; padding:10px; border:1px solid var(--trait); border-radius:10px; width:100%; background:#fff; min-height:44px; }
+  label { display:block; margin:8px 0 4px; font-size:14px; color:var(--gris); }
+  nav { position:fixed; bottom:0; left:0; right:0; display:flex; background:#fff; border-top:1px solid var(--trait); padding-bottom:env(safe-area-inset-bottom); }
+  nav button { flex:1; background:none; border:0; padding:10px; font-size:15px; color:var(--gris); min-height:56px; }
+  nav button[aria-current="page"] { color:var(--vert); font-weight:700; }
+  dialog { border:0; border-radius:16px 16px 0 0; width:100%; max-width:560px; margin:auto auto 0; padding:16px; max-height:90vh; }
+  dialog::backdrop { background:#0006; }
+  video { width:100%; border-radius:10px; background:#000; margin-top:8px; }
+  .resultat { padding:12px 4px; border-top:1px solid var(--trait); cursor:pointer; }
+  .grille { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
+  .cache { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <button id="jourPrec" aria-label="Jour précédent">‹</button>
+  <h1 id="titre">Aujourd'hui</h1>
+  <button id="jourSuiv" aria-label="Jour suivant">›</button>
+</header>
+
+<main>
+  <section id="vueJournal">
+    <div class="carte resume">
+      <svg class="anneau" viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r="15.9" fill="none" stroke="#e4e2dc" stroke-width="3.5"/>
+        <circle id="arc" cx="18" cy="18" r="15.9" fill="none" stroke="#1f7a5c" stroke-width="3.5"
+                stroke-dasharray="0 100" stroke-linecap="round" transform="rotate(-90 18 18)"/>
+      </svg>
+      <div style="flex:1">
+        <div class="chiffre" id="reste">–</div>
+        <div class="petit" id="detailKcal"></div>
+      </div>
+    </div>
+    <div class="carte" id="macros"></div>
+    <div id="listeRepas"></div>
+  </section>
+
+  <section id="vueProfil" class="cache">
+    <div class="carte">
+      <h2 style="margin-top:0">Profil et objectif</h2>
+      <form id="formProfil">
+        <div class="grille">
+          <div><label for="sexe">Sexe</label><select id="sexe"><option value="h">Homme</option><option value="f">Femme</option></select></div>
+          <div><label for="age">Âge</label><input id="age" type="number" inputmode="numeric" min="10" max="110" required></div>
+          <div><label for="taille">Taille (cm)</label><input id="taille" type="number" inputmode="numeric" min="100" max="250" required></div>
+          <div><label for="poidsP">Poids (kg)</label><input id="poidsP" type="number" inputmode="decimal" step="0.1" min="30" max="300" required></div>
+        </div>
+        <label for="activite">Activité</label>
+        <select id="activite">
+          <option value="1.2">Sédentaire</option><option value="1.375">Légère (1-3 séances/sem.)</option>
+          <option value="1.55">Modérée (3-5)</option><option value="1.725">Forte (6-7)</option>
+        </select>
+        <label for="but">Objectif</label>
+        <select id="but"><option value="-500">Perdre (~0,5 kg/sem.)</option><option value="0">Maintenir</option><option value="300">Prendre</option></select>
+        <p class="petit" id="cibleTxt" role="status"></p>
+        <button class="btn" type="submit">Enregistrer</button>
+      </form>
+    </div>
+    <div class="carte">
+      <h2 style="margin-top:0">Poids</h2>
+      <div class="ligne"><input id="nouveauPoids" type="number" inputmode="decimal" step="0.1" placeholder="kg" aria-label="Poids du jour en kg"><button class="btn" id="ajoutPoids">Noter</button></div>
+      <svg id="courbe" viewBox="0 0 300 100" style="width:100%;margin-top:12px" role="img" aria-label="Courbe de poids"></svg>
+      <div id="listePoids" class="petit"></div>
+    </div>
+    <div class="carte">
+      <h2 style="margin-top:0">Sauvegarde</h2>
+      <p class="petit">Les données restent sur ce téléphone. Exporte de temps en temps pour ne rien perdre.</p>
+      <div class="ligne"><button class="btn" id="exporter">Exporter</button><button class="btn clair" id="importerBtn">Importer</button></div>
+      <input type="file" id="importer" accept="application/json,.json" class="cache">
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button id="ongletJournal">Journal</button>
+  <button id="ongletProfil">Profil et poids</button>
+</nav>
+
+<dialog id="ajout">
+  <div class="ligne"><h2 style="flex:1;margin:0" id="ajoutTitre">Ajouter</h2><button class="suppr" id="fermer" aria-label="Fermer">✕</button></div>
+  <div id="etapeChoix">
+    <form id="formRecherche" class="ligne" style="margin:12px 0">
+      <input id="q" type="search" placeholder="Rechercher un aliment" aria-label="Rechercher un aliment" autocomplete="off">
+      <button class="btn" type="submit">OK</button>
+    </form>
+    <button class="btn clair" id="scanner" style="width:100%">📷 Scanner un code-barres</button>
+    <video id="video" class="cache" playsinline muted></video>
+    <p class="petit" id="etat" role="status"></p>
+    <div id="resultats"></div>
+  </div>
+  <form id="etapeQte" class="cache">
+    <p id="qteNom" style="font-weight:600"></p>
+    <label for="qte">Quantité (g)</label>
+    <input id="qte" type="number" inputmode="decimal" min="1" value="100" required>
+    <p class="petit" id="qteApercu"></p>
+    <div class="ligne"><button class="btn clair" type="button" id="retour">Retour</button><button class="btn" type="submit" style="flex:1">Ajouter</button></div>
+  </form>
+</dialog>
+
+<script>
+const REPAS = ['Petit-déjeuner', 'Déjeuner', 'Dîner', 'Collations'];
+const OFF = 'https://world.openfoodfacts.org';
+const CHAMPS = 'code,product_name,product_name_fr,brands,nutriments';
+const $ = id => document.getElementById(id);
+
+let S = JSON.parse(localStorage.getItem('assiette') || 'null') || { profil: null, jours: {}, poids: [], recents: [] };
+const sauver = () => localStorage.setItem('assiette', JSON.stringify(S));
+
+const iso = d => d.toLocaleDateString('sv');   // AAAA-MM-JJ en heure locale
+let jour = iso(new Date());
+
+// Mifflin-St Jeor × activité + objectif
+function cible(p) {
+  if (!p) return null;
+  const bmr = 10 * p.poids + 6.25 * p.taille - 5 * p.age + (p.sexe === 'h' ? 5 : -161);
+  return Math.round(bmr * p.activite + p.but);
+}
+console.assert(cible({ sexe:'h', poids:80, taille:180, age:40, activite:1.2, but:0 }) === 2076, 'calcul cible');
+
+const val = (a, k) => a.g * (a[k] || 0) / 100;
+const totaux = items => Object.fromEntries(['kcal','p','gl','l'].map(k => [k, items.reduce((s, a) => s + val(a, k), 0)]));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+
+function afficherJournal() {
+  const items = S.jours[jour] || [];
+  const t = totaux(items), c = cible(S.profil);
+  const aujourdHui = iso(new Date());
+  $('titre').textContent = jour === aujourdHui ? "Aujourd'hui"
+    : new Date(jour + 'T12:00').toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long' });
+  $('jourSuiv').disabled = jour >= aujourdHui;
+  if (c) {
+    const reste = Math.round(c - t.kcal);
+    $('reste').textContent = reste >= 0 ? `${reste} kcal restantes` : `${-reste} kcal en trop`;
+    $('detailKcal').textContent = `${Math.round(t.kcal)} mangées sur ${c}`;
+    $('arc').setAttribute('stroke-dasharray', `${Math.min(100, t.kcal / c * 100)} 100`);
+    $('arc').setAttribute('stroke', t.kcal > c ? '#c2552d' : '#1f7a5c');
+  } else {
+    $('reste').textContent = `${Math.round(t.kcal)} kcal`;
+    $('detailKcal').textContent = 'Remplis ton profil pour avoir un objectif.';
+  }
+  // répartition 25 % protéines, 45 % glucides, 30 % lipides
+  const cibles = c ? { p: c * .25 / 4, gl: c * .45 / 4, l: c * .30 / 9 } : {};
+  $('macros').innerHTML = [['p','Protéines','--p'], ['gl','Glucides','--g'], ['l','Lipides','--l']].map(([k, nom, coul]) => {
+    const pct = cibles[k] ? Math.min(100, t[k] / cibles[k] * 100) : 0;
+    return `<div class="ligne petit"><span style="flex:1">${nom}</span><span>${Math.round(t[k])}${cibles[k] ? ' / ' + Math.round(cibles[k]) : ''} g</span></div>
+      <div class="barre"><i style="width:${pct}%;background:var(${coul})"></i></div>`;
+  }).join('');
+  $('listeRepas').innerHTML = REPAS.map((r, i) => {
+    const liste = items.map((a, idx) => ({ a, idx })).filter(x => x.a.repas === i);
+    const kcal = Math.round(liste.reduce((s, x) => s + val(x.a, 'kcal'), 0));
+    return `<div class="carte repas"><div class="ligne"><h2>${r}</h2><span class="petit">${kcal} kcal</span>
+      <button class="plus" data-repas="${i}" aria-label="Ajouter : ${r}">+</button></div>
+      ${liste.map(({ a, idx }) => `<div class="item"><div class="nom"><div>${esc(a.nom)}</div>
+        <div class="petit">${a.g} g · ${Math.round(val(a, 'kcal'))} kcal</div></div>
+        <button class="suppr" data-suppr="${idx}" aria-label="Supprimer ${esc(a.nom)}">🗑</button></div>`).join('')}</div>`;
+  }).join('');
+}
+
+$('listeRepas').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.repas) ouvrirAjout(+b.dataset.repas);
+  if (b.dataset.suppr) { S.jours[jour].splice(+b.dataset.suppr, 1); sauver(); afficherJournal(); }
+};
+const decaler = n => { const d = new Date(jour + 'T12:00'); d.setDate(d.getDate() + n); jour = iso(d); afficherJournal(); };
+$('jourPrec').onclick = () => decaler(-1);
+$('jourSuiv').onclick = () => decaler(1);
+
+// ---- Ajout d'un aliment ----
+let repasCourant = 0, alimentCourant = null, flux = null, resultatsCourants = [];
+
+function versAliment(p) {
+  const n = p.nutriments || {};
+  const kcal = n['energy-kcal_100g'] ?? (n['energy_100g'] != null ? n['energy_100g'] / 4.184 : null);
+  if (kcal == null) return null;
+  // brands : texte « A,B » (API produit) ou liste ["xx:A"] (moteur de recherche)
+  const marque = (Array.isArray(p.brands) ? p.brands[0] : p.brands?.split(',')[0])?.replace(/^\w\w:/, '');
+  return { nom: [p.product_name_fr || p.product_name || 'Sans nom', marque].filter(Boolean).join(' · '),
+           kcal: +kcal, p: +n.proteins_100g || 0, gl: +n.carbohydrates_100g || 0, l: +n.fat_100g || 0 };
+}
+
+function montrerResultats(liste, vide) {
+  resultatsCourants = liste;
+  $('resultats').innerHTML = liste.length ? liste.map((a, i) =>
+    `<div class="resultat" role="button" tabindex="0" data-i="${i}">${esc(a.nom)}<div class="petit">${Math.round(a.kcal)} kcal / 100 g</div></div>`).join('')
+    : `<p class="petit">${vide}</p>`;
+}
+
+function ouvrirAjout(r) {
+  repasCourant = r;
+  $('ajoutTitre').textContent = REPAS[r];
+  $('etapeChoix').classList.remove('cache'); $('etapeQte').classList.add('cache');
+  $('q').value = '';
+  $('etat').textContent = S.recents.length ? 'Récents' : '';
+  montrerResultats(S.recents, 'Cherche un aliment ou scanne son code-barres.');
+  $('ajout').showModal();
+}
+
+$('resultats').onclick = $('resultats').onkeydown = e => {
+  if (e.type === 'keydown' && e.key !== 'Enter') return;
+  const el = e.target.closest('[data-i]');
+  if (el) choisir(resultatsCourants[+el.dataset.i]);
+};
+
+function choisir(a) {
+  arreterScan();
+  alimentCourant = a;
+  $('qteNom').textContent = a.nom;
+  $('etapeChoix').classList.add('cache'); $('etapeQte').classList.remove('cache');
+  $('qte').value = a.dernierG || 100;
+  apercu();
+}
+function apercu() {
+  const a = { ...alimentCourant, g: +$('qte').value || 0 };
+  $('qteApercu').textContent = `${Math.round(val(a,'kcal'))} kcal · P ${Math.round(val(a,'p'))} g · G ${Math.round(val(a,'gl'))} g · L ${Math.round(val(a,'l'))} g`;
+}
+$('qte').oninput = apercu;
+$('retour').onclick = () => { $('etapeQte').classList.add('cache'); $('etapeChoix').classList.remove('cache'); };
+
+$('etapeQte').onsubmit = e => {
+  e.preventDefault();
+  const g = +$('qte').value;
+  const { dernierG, ...a } = alimentCourant;
+  (S.jours[jour] ||= []).push({ ...a, g, repas: repasCourant });
+  S.recents = [{ ...a, dernierG: g }, ...S.recents.filter(r => r.nom !== a.nom)].slice(0, 30);
+  sauver(); $('ajout').close(); afficherJournal();
+};
+
+$('formRecherche').onsubmit = async e => {
+  e.preventDefault();
+  const q = $('q').value.trim();
+  if (!q) return;
+  $('etat').textContent = 'Recherche…'; $('resultats').innerHTML = '';
+  try {
+    const r = await fetch(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=30&langs=fr&fields=${CHAMPS}`);
+    if (!r.ok) throw new Error(r.status);
+    const liste = (await r.json()).hits.map(versAliment).filter(Boolean);
+    $('etat').textContent = '';
+    montrerResultats(liste, 'Aucun résultat avec des valeurs nutritionnelles.');
+  } catch (err) {
+    $('etat').textContent = 'Recherche impossible (pas de réseau ?).';
+  }
+};
+
+async function parCode(code) {
+  $('etat').textContent = `Code ${code}…`;
+  try {
+    const r = await fetch(`${OFF}/api/v2/product/${encodeURIComponent(code)}.json?fields=${CHAMPS}`);
+    const d = await r.json();
+    const a = d.product && versAliment(d.product);
+    if (a) choisir(a); else $('etat').textContent = `Produit ${code} inconnu ou sans valeurs nutritionnelles.`;
+  } catch (err) { $('etat').textContent = 'Recherche impossible (pas de réseau ?).'; }
+}
+
+$('scanner').onclick = async () => {
+  if (!('BarcodeDetector' in window)) {
+    const code = prompt('Ce navigateur ne lit pas les codes-barres. Tape les chiffres sous le code :');
+    if (code) parCode(code.trim());
+    return;
+  }
+  try {
+    flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+  } catch (err) { $('etat').textContent = 'Caméra refusée ou indisponible (il faut une adresse https).'; return; }
+  const v = $('video'); v.srcObject = flux; v.classList.remove('cache'); await v.play();
+  $('etat').textContent = 'Vise le code-barres…';
+  const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+  const boucle = async () => {
+    if (!flux) return;
+    const codes = await det.detect(v).catch(() => []);
+    if (codes.length) { const c = codes[0].rawValue; arreterScan(); parCode(c); }
+    else requestAnimationFrame(boucle);
+  };
+  boucle();
+};
+function arreterScan() {
+  if (flux) flux.getTracks().forEach(t => t.stop());
+  flux = null; $('video').classList.add('cache');
+}
+$('fermer').onclick = () => $('ajout').close();
+$('ajout').onclose = arreterScan;
+
+// ---- Profil et poids ----
+const champsProfil = { sexe:'sexe', age:'age', taille:'taille', poids:'poidsP', activite:'activite', but:'but' };
+function afficherProfil() {
+  if (S.profil) for (const [k, id] of Object.entries(champsProfil)) $(id).value = S.profil[k];
+  const c = cible(S.profil);
+  $('cibleTxt').textContent = c ? `Objectif : ${c} kcal par jour.` : '';
+  const pts = [...S.poids].sort((a, b) => a.date < b.date ? -1 : 1);
+  $('listePoids').innerHTML = pts.slice(-5).reverse().map(x =>
+    `${new Date(x.date + 'T12:00').toLocaleDateString('fr-FR')} : ${x.kg} kg`).join('<br>');
+  if (pts.length > 1) {
+    const kgs = pts.map(x => x.kg), min = Math.min(...kgs) - .5, max = Math.max(...kgs) + .5;
+    const xy = pts.map((x, i) => `${i / (pts.length - 1) * 290 + 5},${95 - (x.kg - min) / (max - min) * 90}`).join(' ');
+    $('courbe').innerHTML = `<polyline points="${xy}" fill="none" stroke="#1f7a5c" stroke-width="2"/>`;
+  } else $('courbe').innerHTML = '';
+}
+$('formProfil').onsubmit = e => {
+  e.preventDefault();
+  S.profil = { sexe: $('sexe').value };
+  for (const k of ['age','taille','poids','activite','but']) S.profil[k] = +$(champsProfil[k]).value;
+  sauver(); afficherProfil();
+};
+$('ajoutPoids').onclick = () => {
+  const kg = +$('nouveauPoids').value;
+  if (!kg) return;
+  const aujourdHui = iso(new Date());
+  S.poids = [...S.poids.filter(x => x.date !== aujourdHui), { date: aujourdHui, kg }];
+  if (S.profil) S.profil.poids = kg;
+  $('nouveauPoids').value = '';
+  sauver(); afficherProfil();
+};
+
+$('exporter').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' }));
+  a.download = `assiette-${iso(new Date())}.json`; a.click();
+};
+$('importerBtn').onclick = () => $('importer').click();
+$('importer').onchange = async e => {
+  try {
+    const d = JSON.parse(await e.target.files[0].text());
+    if (typeof d.jours !== 'object' || !Array.isArray(d.poids)) throw 0;
+    if (!confirm('Remplacer les données de ce téléphone par celles du fichier ?')) return;
+    S = { profil: null, recents: [], ...d }; sauver(); afficherProfil(); afficherJournal();
+  } catch { alert("Ce fichier n'est pas une sauvegarde Assiette."); }
+  e.target.value = '';
+};
+
+// ---- Onglets ----
+function onglet(nom) {
+  const j = nom === 'journal';
+  $('vueJournal').classList.toggle('cache', !j);
+  $('vueProfil').classList.toggle('cache', j);
+  $('ongletJournal').toggleAttribute('aria-current', j);
+  $('ongletProfil').toggleAttribute('aria-current', !j);
+  (j ? $('ongletJournal') : $('ongletProfil')).setAttribute('aria-current', 'page');
+  for (const b of ['jourPrec', 'jourSuiv']) $(b).style.visibility = j ? '' : 'hidden';
+  if (j) afficherJournal(); else { $('titre').textContent = 'Profil et poids'; afficherProfil(); }
+}
+$('ongletJournal').onclick = () => onglet('journal');
+$('ongletProfil').onclick = () => onglet('profil');
+
+onglet(S.profil ? 'journal' : 'profil');
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
