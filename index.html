@@ -101,7 +101,7 @@
       <p class="petit">Gemini, l'IA de Google, estime les aliments d'une photo. Il faut une clé gratuite, à créer sur
         <a href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener">Google AI Studio</a>, dans un projet <b>sans facturation</b> :
         une fois le quota gratuit atteint, l'analyse s'arrête et rien n'est facturé.</p>
-      <form id="formCle" class="ligne"><input id="cleGemini" type="password" autocomplete="off" placeholder="Colle ta clé ici" aria-label="Clé Gemini"><button class="btn" type="submit">OK</button></form>
+      <form id="formCle" class="ligne"><input id="cleGemini" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Colle ta clé ici" aria-label="Clé Gemini"><button id="collerCle" class="btn clair" type="button">Coller</button><button class="btn" type="submit">OK</button></form>
       <p class="petit" id="cleEtat" role="status"></p>
       <p class="petit">La clé reste sur ce téléphone et ne part pas dans l'export. Seules les photos que tu prends ici sont envoyées à Google.</p>
     </div>
@@ -437,6 +437,13 @@ $('photoRetour').onclick = () => { analyse?.abort(); etape('etapeChoix'); };
 $('etapePhoto').onsubmit = e => { e.preventDefault(); if (plat.length) ajouter(plat); };
 
 const etatCle = () => { $('cleEtat').textContent = localStorage.getItem(CLE) ? "Clé enregistrée. Pour l'effacer, laisse le champ vide et touche OK." : 'Aucune clé enregistrée.'; };
+$('collerCle').onclick = async () => {
+  try {
+    const texte = (await navigator.clipboard.readText()).trim();
+    if (texte) $('cleGemini').value = texte;
+    $('cleEtat').textContent = texte ? "Collé. Vérifie que c'est bien ta clé, puis touche OK." : "Rien à coller : copie d'abord ta clé sur Google AI Studio.";
+  } catch { $('cleEtat').textContent = 'Collage bloqué par le téléphone : garde le doigt appuyé dans le champ, puis choisis Coller.'; }
+};
 $('formCle').onsubmit = async e => {
   e.preventDefault();
   const cle = $('cleGemini').value.replace(/[^\x21-\x7e]/g, '');   // espaces et caractères invisibles d'un copier-coller
